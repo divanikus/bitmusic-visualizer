@@ -11,6 +11,7 @@
 #include <QListWidget>
 #include <QLabel>
 #include <QPushButton>
+#include <QSlider>
 #include <QSpinBox>
 #include <QTextStream>
 #include <QTimer>
@@ -158,6 +159,21 @@ void checkSpectrum(QTextStream& log) {
         }
         require(found, "Mirror lost the narrow FFT peak.");
     }
+    const QVector<float> flat(1025, -10);
+    for (double width : {180., 672., 1600.}) {
+        const QRectF area(0, 0, width, 120);
+        for (int count : {1, 43, 96, 256}) {
+            const auto bars = scopeSpectrumBars(flat, area, count), mirror = scopeMirrorBars(dc, area, count);
+            require(bars.size() == count && mirror.size() == count, "A resize changed the requested number of bands.");
+            for (int i = 0; i < count; ++i) {
+                require(area.contains(bars[i]) && area.contains(mirror[i]) &&
+                    std::abs(bars[i].center().x()-mirror[i].center().x()) < .001 &&
+                    (!i || mirror[i-1].right() < mirror[i].left()), "Manual bands overlap or lost frequency alignment.");
+            }
+        }
+    }
+    require(scopeSpectrumBars(flat, {0,0,672,120}).size() == 96 && scopeMirrorBars(dc, {0,0,672,120}).size() == 48 &&
+            scopeMirrorBars(dc, {0,0,336,120}).size() == 24, "Auto band counts changed.");
     QElapsedTimer timer; timer.start(); for (int i = 0; i < 64; ++i) scopeSpectrum(copy);
     log << "Spectrum: frequency/dBFS, silence, immutable input, bar peak preservation and bounds PASS; 64 transforms " << timer.elapsed() << " ms\n"; log.flush();
 }
@@ -179,6 +195,8 @@ void checkSpectrumControls(QApplication& app, const QString& directory, QTextStr
     auto style = scope.findChild<QComboBox*>("spectrumStyle");
     auto grid = scope.findChild<QCheckBox*>("spectrumGrid");
     auto rounded = scope.findChild<QCheckBox*>("spectrumRounded");
+    auto bands = scope.findChild<QSpinBox*>("spectrumBands");
+    auto slider = scope.findChild<QSlider*>("spectrumBandsSlider");
     list->setCurrentRow(0); require(!style->isVisible(), "Spectrum controls shown for a waveform.");
     view->setCurrentIndex(1); pump(app);
     require(style->isVisible() && style->currentIndex() == 0 && grid->isChecked(), "Spectrum defaults/controls missing.");
@@ -195,7 +213,11 @@ void checkSpectrumControls(QApplication& app, const QString& directory, QTextStr
     require(bars != line, "Bars did not replace paused spectrum line.");
     bars.save(QDir(directory).filePath("native-spectrum-bars.png"));
     require(rounded && rounded->isVisible() && !rounded->isChecked(), "Bars no longer default to square corners.");
-    rounded->click(); require(capture() != bars, "Rounded Bars did not redraw.");
+    require(bands && slider && bands->isVisible() && bands->text() == "Auto", "Missing automatic band count.");
+    bands->setValue(43);
+    require(slider->value() == 43 && capture() != bars, "Exact band count did not update the paused spectrum.");
+    const auto fixed = capture();
+    rounded->click(); require(capture() != fixed, "Rounded Bars did not redraw.");
     rounded->click();
     style->setCurrentText("Mirror");
     require(rounded->isChecked(), "Mirror should start with round caps.");
@@ -203,6 +225,13 @@ void checkSpectrumControls(QApplication& app, const QString& directory, QTextStr
     stereo->setChecked(false);
     const auto mono = capture();
     mono.save(QDir(directory).filePath("native-mirror-mono.png"));
+    require(bands->value() == 0 && slider->value() == 0, "Bars count leaked to Mirror.");
+    slider->setValue(96);
+    const auto dense = capture();
+    require(bands->value() == 96 && dense != mono, "Slider did not redraw Mirror on pause.");
+    dense.save(QDir(directory).filePath("native-mirror-96.png"));
+    slider->setValue(0);
+    require(bands->text() == "Auto" && capture() == mono, "Auto did not restore the original Mirror layout.");
     rounded->click(); require(capture() != mono, "Square Mirror did not redraw.");
     rounded->click();
     stereo->setChecked(true);
@@ -214,13 +243,16 @@ void checkSpectrumControls(QApplication& app, const QString& directory, QTextStr
     const auto top = QRect(0, 0, split.width(), split.height()/2);
     require(leftOnly != split && leftOnly.copy(top) == split.copy(top), "Right PCM did not exclusively change the lower half.");
     frame.right[0] = right; ++frame.positionMs; scope.present(state, frame);
+    bands->setValue(96); const auto fixedSplit = capture();
     grid->click(); const auto mirrorGrid = capture();
-    require(mirrorGrid != split, "Mirror grid did not redraw.");
+    require(mirrorGrid != fixedSplit, "Mirror grid did not redraw.");
     scope.grab().save(QDir(directory).filePath("native-mirror-editor.png"));
     grid->click(); style->setCurrentIndex(1);
+    require(bands->value() == 43 && slider->value() == 43, "Mirror changed the Bars count.");
     require(!rounded->isChecked(), "Mirror changed rounding for ordinary Bars.");
     list->setCurrentRow(1); view->setCurrentIndex(1);
-    require(style->currentIndex()==0 && grid->isChecked() && !rounded->isVisible(), "Spectrum settings leaked to another card.");
+    require(style->currentIndex()==0 && grid->isChecked() && !rounded->isVisible() && !bands->isVisible() &&
+            !slider->isVisible() && bands->value() == 0, "Spectrum settings leaked to another card.");
     list->setCurrentRow(0); require(style->currentIndex()==1 && !grid->isChecked(), "Card settings were lost on selection.");
     view->setCurrentIndex(2); require(!style->isVisible(), "Spectrum controls shown for Keyboard.");
     view->setCurrentIndex(1); require(style->currentIndex()==1 && !grid->isChecked(), "Switching views lost spectrum options.");

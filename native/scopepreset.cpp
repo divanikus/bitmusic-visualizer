@@ -24,6 +24,8 @@ QByteArray ScopePreset::encode() const {
         if (spectrum.style == SpectrumStyle::Mirror) num("Mirror", 1);
         if (spectrum.roundedBars) num("RoundedBars", 1);
         if (!spectrum.roundedMirror) num("RoundedMirror", 0);
+        if (spectrum.barCount) num("BarCount", spectrum.barCount);
+        if (spectrum.mirrorCount) num("MirrorCount", spectrum.mirrorCount);
         num("Horizontal",card.horizontal); num("Commands",card.commands); num("FirstChannel",card.firstChannel);
         num("KeyboardSize",card.keyboardSize);
         if (card.levels) num("Levels", *card.levels);
@@ -69,6 +71,8 @@ bool ScopePreset::load(const QString &path, QString &error) {
         if (ini.contains(group+"Mirror") && integer(group+"Mirror", 0, 1)) spectrum.style = SpectrumStyle::Mirror;
         if (ini.contains(group+"RoundedBars")) spectrum.roundedBars = integer(group+"RoundedBars", 0, 1);
         if (ini.contains(group+"RoundedMirror")) spectrum.roundedMirror = integer(group+"RoundedMirror", 0, 1);
+        if (ini.contains(group+"BarCount")) spectrum.barCount = integer(group+"BarCount", 0, SpectrumOptions::MaxBands);
+        if (ini.contains(group+"MirrorCount")) spectrum.mirrorCount = integer(group+"MirrorCount", 0, SpectrumOptions::MaxBands);
         if(ini.contains(group+"Horizontal")) card.horizontal=integer(group+"Horizontal",0,1);
         if(ini.contains(group+"Commands")) card.commands=integer(group+"Commands",0,1);
         if(ini.contains(group+"FirstChannel")) card.firstChannel=integer(group+"FirstChannel",0,VoiceMask::Capacity-1);

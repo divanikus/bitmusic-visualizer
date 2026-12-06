@@ -214,6 +214,9 @@ void checkLayoutSpans(QApplication &app, const QString &directory, QTextStream &
                 type->setCurrentIndex(type->findData(int(ScopeView::Spectrum)));
                 require(dialog->findChild<QComboBox *>("spectrumStyle")->isVisible(), "View options did not follow dialog type.");
                 dialog->findChild<QComboBox *>("spectrumStyle")->setCurrentText("Mirror");
+                auto count = dialog->findChild<QSpinBox *>("spectrumBands");
+                require(count->isVisible() && count->value() == 0, "Dialog lost automatic band count after cancellation.");
+                count->setValue(80);
                 dialog->findChild<QCheckBox *>("spectrumRounded")->setChecked(false);
                 dialog->findChild<QCheckBox *>("cardLevels")->setChecked(true);
                 require(allLevels->checkState() == Qt::PartiallyChecked, "Dialog Levels preview was not applied.");
@@ -229,6 +232,7 @@ void checkLayoutSpans(QApplication &app, const QString &directory, QTextStream &
         require(cardLevels->isChecked() == accept && scope.findChild<QComboBox *>("cardView")->currentData().toInt() ==
                 int(accept ? ScopeView::Spectrum : ScopeView::Waveform), "Dialog Save/Cancel lost view or levels state.");
         require(scope.findChild<QComboBox *>("spectrumStyle")->currentText() == (accept ? "Mirror" : "Line") &&
+                scope.findChild<QSpinBox *>("spectrumBands")->value() == (accept ? 80 : 0) &&
                 !scope.findChild<QCheckBox *>("spectrumRounded")->isChecked(), "Dialog Save/Cancel lost spectrum settings.");
     }
     scope.findChild<QComboBox *>("cardView")->setCurrentIndex(0); allLevels->setChecked(false); pump(app);

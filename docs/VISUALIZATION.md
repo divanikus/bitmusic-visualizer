@@ -138,7 +138,9 @@ configuration ID/family/source list, Rows/Columns, Numbers/Names/Stereo and card
 count. Ordered `[Card1]`, `[Card2]`, etc. groups store Source, View (0 waveform,
 1 spectrum, 2 keyboard, 3 piano roll, 4 pattern), Width/Height in cells, Visible,
 Bars and Grid. Optional Mirror, RoundedBars and RoundedMirror fields store the
-mirrored style and independent cap choices. Older players display Mirror as Bars.
+mirrored style and independent cap choices. BarCount and MirrorCount store fixed
+band counts (1–256). An absent field or zero selects Auto for that style.
+Older players display Mirror as Bars.
 Optional Horizontal, Commands and FirstChannel fields retain
 note-roll direction and pattern options. KeyboardSize stores the piano keyboard's
 percentage of the plot, defaulting to 25% when absent.
@@ -215,16 +217,21 @@ output volume and mutes, so a zero-volume player has a flat Full mix spectrum.
 Choose **Spectrum → Style** in the Cards sidebar or Card settings.
 
 - **Line** is the default. Line and Bars use separate plots for L and R in stereo.
-- **Bars** uses up to 96 logarithmic bands with a vertical gradient in the source color.
-- **Mirror** uses up to 48 bands in the source color. Mono extends equally above
+- **Bars** draws a vertical gradient in the source color.
+- **Mirror** uses a solid source color. Mono extends equally above
   and below the center. With **Stereo** enabled on a stereo source, the upper
   half shows L and the lower half shows R. Quiet bands shrink to dots or squares.
   Press **Shift+S** to compare the views without changing the audio.
 
-**Rounded** defaults to off for Bars and on for Mirror. Each card remembers these
-choices separately. Turn off **Grid** to hide lines and labels. Changes apply
+**Bands** lets you drag the slider or type a count from 1 to 256. A fixed count
+stays the same when you resize the card. Move the slider fully left for **Auto**,
+the default. Auto follows the available width up to 96 bands for Bars and 48 for
+Mirror. Try 96 in Mirror for closer spacing on a wide card.
+
+**Rounded** defaults to off for Bars and on for Mirror. Each card remembers the
+count and rounding separately for each style. Turn off **Grid** to hide lines and labels. Changes apply
 even while paused and survive switching views. Save a layout preset to reuse them.
-Both bar styles adapt to card width and keep the strongest FFT peak in each band.
+Both styles keep the strongest FFT peak in each logarithmic frequency band.
 All styles support channel/output dimming and GPU trail/glow effects. CPU drawing
 omits the effects. Duplicate cards can use different styles without extra decoding.
 

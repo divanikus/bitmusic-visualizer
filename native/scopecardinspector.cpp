@@ -6,6 +6,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <QSlider>
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -34,6 +35,24 @@ ScopeCardInspector::ScopeCardInspector(QWidget *parent, bool settingsButton) : Q
     spectrumGrid_ = new QCheckBox("Grid"); spectrumGrid_->setObjectName("spectrumGrid");
     spectrumGrid_->setToolTip("Show frequency and level grid lines and labels on this card");
     spectrumRow->addWidget(spectrumGrid_); layout->addWidget(spectrumControls_); spectrumControls_->hide();
+    bandsRow_ = new QWidget;
+    auto bandsLayout = new QHBoxLayout(bandsRow_); bandsLayout->setContentsMargins(0, 0, 0, 0);
+    bandsSlider_ = new QSlider(Qt::Horizontal); bandsSlider_->setObjectName("spectrumBandsSlider");
+    bands_ = new QSpinBox; bands_->setObjectName("spectrumBands");
+    bands_->setRange(0, SpectrumOptions::MaxBands); bands_->setSpecialValueText("Auto");
+    bandsSlider_->setRange(bands_->minimum(), bands_->maximum());
+    bandsSlider_->setAccessibleName("Spectrum bands"); bands_->setAccessibleName("Number of spectrum bands");
+    bandsRow_->setToolTip("Set a fixed band count or move all the way left for Auto, which follows the card width.");
+    bandsLayout->addWidget(new QLabel("Bands")); bandsLayout->addWidget(bandsSlider_, 1);
+    bandsLayout->addWidget(bands_); layout->addWidget(bandsRow_); bandsRow_->hide();
+    connect(bandsSlider_, &QSlider::valueChanged, bands_, &QSpinBox::setValue);
+    connect(bands_, &QSpinBox::valueChanged, this, [this](int value) {
+        const QSignalBlocker block(bandsSlider_);
+        bandsSlider_->setValue(value);
+        if (spectrum_.style == SpectrumStyle::Mirror) spectrum_.mirrorCount = value;
+        else spectrum_.barCount = value;
+        if (onSpectrumChanged) onSpectrumChanged(spectrum_);
+    });
     keyboardHint_ = new QLabel; keyboardHint_->setObjectName("keyboardHint"); keyboardHint_->setWordWrap(true);
     keyboardHint_->hide();
     viewHelp_ = new QPushButton("About this view"); viewHelp_->setObjectName("viewHelp"); viewHelp_->setCheckable(true);
@@ -71,7 +90,7 @@ ScopeCardInspector::ScopeCardInspector(QWidget *parent, bool settingsButton) : Q
     spectrumRounded_->setToolTip("Round the ends of the bars in this style");
     connect(spectrumStyle_, &QComboBox::currentIndexChanged, this, [this](int index) {
         spectrum_.style = SpectrumStyle(index);
-        syncRounding();
+        syncBarControls();
         if (onSpectrumChanged) onSpectrumChanged(spectrum_);
     });
     connect(spectrumGrid_, &QCheckBox::toggled, this, [this](bool checked) {
@@ -95,10 +114,14 @@ ScopeCardInspector::ScopeCardInspector(QWidget *parent, bool settingsButton) : Q
     connect(settings, &QPushButton::clicked, this, [this] { if (onSettingsRequested) onSettingsRequested(); });
     layout->addWidget(viewHelp_); layout->addWidget(keyboardHint_); layout->addStretch();
 }
-void ScopeCardInspector::syncRounding() {
-    const QSignalBlocker block(spectrumRounded_);
-    spectrumRounded_->setVisible(!spectrumControls_->isHidden() && spectrum_.style != SpectrumStyle::Line);
+void ScopeCardInspector::syncBarControls() {
+    const QSignalBlocker block(spectrumRounded_), bandsBlock(bands_), sliderBlock(bandsSlider_);
+    const bool visible = !spectrumControls_->isHidden() && spectrum_.style != SpectrumStyle::Line;
+    spectrumRounded_->setVisible(visible);
     spectrumRounded_->setChecked(spectrum_.rounded());
+    bandsRow_->setVisible(visible);
+    bands_->setValue(spectrum_.bands());
+    bandsSlider_->setValue(spectrum_.bands());
 }
 void ScopeCardInspector::setCard(const ScopeCard *card, const QString &name, ScopeViewSupport support,
                                  const QString &keyboardHint, int sources) {
@@ -117,7 +140,7 @@ void ScopeCardInspector::setCard(const ScopeCard *card, const QString &name, Sco
     spectrum_ = valid ? card->spectrum : SpectrumOptions{};
     spectrumStyle_->setCurrentIndex(int(spectrum_.style));
     spectrumGrid_->setChecked(spectrum_.grid);
-    syncRounding();
+    syncBarControls();
     const int source = valid ? card->source : -1;
     keyboardHint_->setText(keyboardHint);
     const bool roll = valid && card->kind == ScopeView::PianoRoll;

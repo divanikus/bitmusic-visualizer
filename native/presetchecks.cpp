@@ -80,7 +80,7 @@ void checkPresets(QApplication &app, const QString &directory, QTextStream &log)
         {"nes.apu:0", 0, {1,1}, false}, {"mix", 1, {3,1}}, {"nes.apu:4", 0, {1,1}, false}};
     for (auto &card : preset.cards) card.levels = false;
     preset.cards[0].levels = true;
-    preset.cards[3].spectrum = {SpectrumStyle::Mirror, false, true, false};
+    preset.cards[3].spectrum = {SpectrumStyle::Mirror, false, true, false, 43, 128};
     const auto presetsDir = playerPresetsDirectory(); require(QDir().mkpath(presetsDir), "Cannot create presets directory.");
     const auto baseFile = QDir(presetsDir).filePath("NES studio.ini"); QString error;
     require(preset.save(baseFile, error), "Preset write failed.");
@@ -97,6 +97,7 @@ void checkPresets(QApplication &app, const QString &directory, QTextStream &log)
     for (const auto &bad : {QByteArray("[Preset]\nVersion=99\n"), preset.encode().replace("Source=nes.apu:0", "Source=unrelated:0"),
             preset.encode().replace("Rows=3", "Rows=999"), preset.encode().replace("Cards=5", "Cards=999999"),
             preset.encode().replace("Mirror=1", "Mirror=2"), preset.encode().replace("RoundedBars=1", "RoundedBars=9"),
+            preset.encode().replace("BarCount=43", "BarCount=-1"), preset.encode().replace("MirrorCount=128", "MirrorCount=257"),
             preset.encode().replace("View=2", "View=-1")}) {
         write(storage.filePath("bad.ini"), bad);
         require(!loaded.load(storage.filePath("bad.ini"), error) && loaded.encode() == untouched, "Invalid preset partly applied.");
@@ -120,9 +121,11 @@ void checkPresets(QApplication &app, const QString &directory, QTextStream &log)
     require(scope.visibleChannels() == QVector<int>({2,0,ScopeTheme::FullMix}) && list->item(0)->data(Qt::UserRole).toInt() == 2,
         "Preset lost order, hidden duplicate or Full mix placement.");
     list->setCurrentRow(3);
+    require(scope.findChild<QSpinBox *>("spectrumBands")->value() == 128, "Preset lost the fixed Mirror count.");
     require(scope.findChild<QComboBox *>("spectrumStyle")->currentText() == "Mirror" &&
         !scope.findChild<QCheckBox *>("spectrumRounded")->isChecked(), "Preset lost square Mirror style.");
     list->setCurrentRow(1);
+    require(scope.findChild<QSpinBox *>("spectrumBands")->value() == 0, "Missing band count did not use Auto.");
     require(view->currentIndex() == 1 && scope.findChild<QComboBox *>("spectrumStyle")->currentIndex() == 1 &&
         !scope.findChild<QCheckBox *>("spectrumGrid")->isChecked(), "Preset lost spectrum options.");
     save(scope, "Roundtrip"); ScopePreset saved;

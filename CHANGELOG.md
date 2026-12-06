@@ -12,6 +12,7 @@ not published GitHub releases. Unreleased lists changes made after the latest ta
 
 - **Spectrum → Mirror** reflects mono around the center. In stereo, the left channel rises above the center and the right extends below it.
 - **Rounded** lets each card use round or square ends independently for Bars and Mirror. Layout presets remember both choices.
+- **Bands** lets you set 1–256 spectrum bands with a slider or by typing a number. Auto adjusts the count to the card width.
 
 ## [0.11.1](https://github.com/divanikus/bitmusic-visualizer/releases/tag/v0.11.1) — 2026-10-18
 

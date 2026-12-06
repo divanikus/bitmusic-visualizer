@@ -7,6 +7,7 @@ class QLabel;
 class QComboBox;
 class QCheckBox;
 class QSpinBox;
+class QSlider;
 class QPushButton;
 
 // Displays a selection without retaining a pointer into the card model. Setting
@@ -30,7 +31,10 @@ private:
     QWidget *spectrumControls_, *musicControls_;
     QCheckBox *spectrumGrid_, *spectrumRounded_, *patternCommands_, *levels_;
     SpectrumOptions spectrum_;
-    void syncRounding();
+    QWidget *bandsRow_;
+    QSlider *bandsSlider_;
+    QSpinBox *bands_;
+    void syncBarControls();
     QSpinBox *rollKeyboardSize_, *patternChannel_;
     QPushButton *viewHelp_;
 };
