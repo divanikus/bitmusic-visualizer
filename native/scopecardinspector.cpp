@@ -28,7 +28,8 @@ ScopeCardInspector::ScopeCardInspector(QWidget *parent, bool settingsButton) : Q
     auto spectrumRow = new QHBoxLayout(spectrumControls_); spectrumRow->setContentsMargins(0, 0, 0, 0);
     spectrumRow->addWidget(new QLabel("Style"));
     spectrumStyle_ = new QComboBox; spectrumStyle_->setObjectName("spectrumStyle"); styleCombo(spectrumStyle_);
-    spectrumStyle_->setAccessibleName("Spectrum style"); spectrumStyle_->addItems({"Line", "Bars"});
+    spectrumStyle_->setAccessibleName("Spectrum style"); spectrumStyle_->addItems({"Line", "Bars", "Mirror"});
+    spectrumStyle_->setToolTip("Mirror reflects mono around the center. In stereo, left rises and right falls.");
     spectrumRow->addWidget(spectrumStyle_, 1);
     spectrumGrid_ = new QCheckBox("Grid"); spectrumGrid_->setObjectName("spectrumGrid");
     spectrumGrid_->setToolTip("Show frequency and level grid lines and labels on this card");
@@ -66,19 +67,38 @@ ScopeCardInspector::ScopeCardInspector(QWidget *parent, bool settingsButton) : Q
     connect(cardView_, &QComboBox::currentIndexChanged, this, [this](int index) {
         if (index >= 0 && onViewChanged) onViewChanged(ScopeView(cardView_->itemData(index).toInt()));
     });
-    auto spectrumChanged = [this] {
-        if (onSpectrumChanged) onSpectrumChanged(spectrumStyle_->currentIndex() == 1, spectrumGrid_->isChecked());
-    };
-    connect(spectrumStyle_, &QComboBox::currentIndexChanged, this, spectrumChanged);
-    connect(spectrumGrid_, &QCheckBox::toggled, this, spectrumChanged);
+    spectrumRounded_ = new QCheckBox("Rounded"); spectrumRounded_->setObjectName("spectrumRounded");
+    spectrumRounded_->setToolTip("Round the ends of the bars in this style");
+    connect(spectrumStyle_, &QComboBox::currentIndexChanged, this, [this](int index) {
+        spectrum_.style = SpectrumStyle(index);
+        syncRounding();
+        if (onSpectrumChanged) onSpectrumChanged(spectrum_);
+    });
+    connect(spectrumGrid_, &QCheckBox::toggled, this, [this](bool checked) {
+        spectrum_.grid = checked;
+        if (onSpectrumChanged) onSpectrumChanged(spectrum_);
+    });
+    connect(spectrumRounded_, &QCheckBox::toggled, this, [this](bool checked) {
+        if (spectrum_.style == SpectrumStyle::Mirror) spectrum_.roundedMirror = checked;
+        else spectrum_.roundedBars = checked;
+        if (onSpectrumChanged) onSpectrumChanged(spectrum_);
+    });
     levels_ = new QCheckBox("Levels"); levels_->setObjectName("cardLevels");
     levels_->setToolTip("Show this card's peak levels: L/R for stereo sources, M for mono.");
-    layout->addWidget(levels_);
+    auto flags = new QHBoxLayout;
+    flags->addWidget(levels_); flags->addWidget(spectrumRounded_); flags->addStretch();
+    layout->addLayout(flags);
+    spectrumRounded_->hide();
     connect(levels_, &QCheckBox::toggled, this, [this](bool enabled) { if (onLevelsChanged) onLevelsChanged(enabled); });
     auto settings = new QPushButton("Card settings..."); settings->setObjectName("scopeColors");
     settings->setToolTip("Edit this card and its source colors"); layout->addWidget(settings); settings->setVisible(settingsButton);
     connect(settings, &QPushButton::clicked, this, [this] { if (onSettingsRequested) onSettingsRequested(); });
     layout->addWidget(viewHelp_); layout->addWidget(keyboardHint_); layout->addStretch();
+}
+void ScopeCardInspector::syncRounding() {
+    const QSignalBlocker block(spectrumRounded_);
+    spectrumRounded_->setVisible(!spectrumControls_->isHidden() && spectrum_.style != SpectrumStyle::Line);
+    spectrumRounded_->setChecked(spectrum_.rounded());
 }
 void ScopeCardInspector::setCard(const ScopeCard *card, const QString &name, ScopeViewSupport support,
                                  const QString &keyboardHint, int sources) {
@@ -94,8 +114,10 @@ void ScopeCardInspector::setCard(const ScopeCard *card, const QString &name, Sco
     cardView_->setToolTip("Keyboard shows pitches from chip or MIDI data where available; other sources estimate one pitch from audio.");
     const QSignalBlocker styleBlock(spectrumStyle_), gridBlock(spectrumGrid_);
     spectrumControls_->setVisible(valid && card->kind == ScopeView::Spectrum);
-    spectrumStyle_->setCurrentIndex(valid && card->spectrumBars ? 1 : 0);
-    spectrumGrid_->setChecked(!valid || card->spectrumGrid);
+    spectrum_ = valid ? card->spectrum : SpectrumOptions{};
+    spectrumStyle_->setCurrentIndex(int(spectrum_.style));
+    spectrumGrid_->setChecked(spectrum_.grid);
+    syncRounding();
     const int source = valid ? card->source : -1;
     keyboardHint_->setText(keyboardHint);
     const bool roll = valid && card->kind == ScopeView::PianoRoll;

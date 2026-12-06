@@ -18,7 +18,12 @@ QByteArray ScopePreset::encode() const {
     for (int i = 0; i < cards.size(); ++i) {
         const auto &card = cards[i]; data += "\n[Card" + QByteArray::number(i+1) + "]\n";
         put("Source", card.source); num("View", card.view); num("Width", card.span.width()); num("Height", card.span.height());
-        num("Visible", card.visible); num("Bars", card.bars); num("Grid", card.grid);
+        const auto &spectrum = card.spectrum;
+        num("Visible", card.visible); num("Bars", spectrum.style != SpectrumStyle::Line); num("Grid", spectrum.grid);
+        // Older readers fall back to ordinary Bars for a mirrored spectrum.
+        if (spectrum.style == SpectrumStyle::Mirror) num("Mirror", 1);
+        if (spectrum.roundedBars) num("RoundedBars", 1);
+        if (!spectrum.roundedMirror) num("RoundedMirror", 0);
         num("Horizontal",card.horizontal); num("Commands",card.commands); num("FirstChannel",card.firstChannel);
         num("KeyboardSize",card.keyboardSize);
         if (card.levels) num("Levels", *card.levels);
@@ -57,7 +62,13 @@ bool ScopePreset::load(const QString &path, QString &error) {
         valid &= card.source == "mix" || sources.contains(card.source);
         card.view = integer(group+"View", 0, 4);
         card.span = QSize(integer(group+"Width", 1, candidate.columns), integer(group+"Height", 1, candidate.rows));
-        card.visible = integer(group+"Visible", 0, 1); card.bars = integer(group+"Bars", 0, 1); card.grid = integer(group+"Grid", 0, 1);
+        card.visible = integer(group+"Visible", 0, 1);
+        auto &spectrum = card.spectrum;
+        spectrum.style = integer(group+"Bars", 0, 1) ? SpectrumStyle::Bars : SpectrumStyle::Line;
+        spectrum.grid = integer(group+"Grid", 0, 1);
+        if (ini.contains(group+"Mirror") && integer(group+"Mirror", 0, 1)) spectrum.style = SpectrumStyle::Mirror;
+        if (ini.contains(group+"RoundedBars")) spectrum.roundedBars = integer(group+"RoundedBars", 0, 1);
+        if (ini.contains(group+"RoundedMirror")) spectrum.roundedMirror = integer(group+"RoundedMirror", 0, 1);
         if(ini.contains(group+"Horizontal")) card.horizontal=integer(group+"Horizontal",0,1);
         if(ini.contains(group+"Commands")) card.commands=integer(group+"Commands",0,1);
         if(ini.contains(group+"FirstChannel")) card.firstChannel=integer(group+"FirstChannel",0,VoiceMask::Capacity-1);

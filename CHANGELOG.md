@@ -6,6 +6,13 @@ Version 0.6.0 is the first public GitHub release. Earlier entries describe
 pre-public development milestones; their dates mark implementation checkpoints,
 not published GitHub releases. Unreleased lists changes made after the latest tag.
 
+## Unreleased
+
+### Added
+
+- **Spectrum → Mirror** reflects mono around the center. In stereo, the left channel rises above the center and the right extends below it.
+- **Rounded** lets each card use round or square ends independently for Bars and Mirror. Layout presets remember both choices.
+
 ## [0.11.1](https://github.com/divanikus/bitmusic-visualizer/releases/tag/v0.11.1) — 2026-10-18
 
 ### Added

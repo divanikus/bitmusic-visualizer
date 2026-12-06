@@ -18,7 +18,7 @@ public:
                  const QString &keyboardHint, int sources);
     QSize sizeHint() const override;
     std::function<void(ScopeView)> onViewChanged;
-    std::function<void(bool bars, bool grid)> onSpectrumChanged;
+    std::function<void(SpectrumOptions)> onSpectrumChanged;
     std::function<void(const ScopeCard &options)> onMusicChanged;
     std::function<void()> onSettingsRequested;
     std::function<void(bool)> onLevelsChanged;
@@ -28,7 +28,9 @@ private:
     QLabel *selectedCard_, *keyboardHint_;
     QComboBox *cardView_, *spectrumStyle_, *rollDirection_;
     QWidget *spectrumControls_, *musicControls_;
-    QCheckBox *spectrumGrid_, *patternCommands_, *levels_;
+    QCheckBox *spectrumGrid_, *spectrumRounded_, *patternCommands_, *levels_;
+    SpectrumOptions spectrum_;
+    void syncRounding();
     QSpinBox *rollKeyboardSize_, *patternChannel_;
     QPushButton *viewHelp_;
 };

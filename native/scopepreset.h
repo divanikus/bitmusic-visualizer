@@ -1,5 +1,6 @@
 #pragma once
 #include "soundconfig.h"
+#include "spectrum.h"
 #include <QSize>
 #include <QVector>
 #include <optional>
@@ -8,7 +9,8 @@ struct PresetCard {
     QString source;
     int view = 0;
     QSize span{1, 1};
-    bool visible = true, bars = false, grid = true;
+    bool visible = true;
+    SpectrumOptions spectrum{};
     bool horizontal = false, commands = false;
     int firstChannel = 0;
     int keyboardSize = 25;

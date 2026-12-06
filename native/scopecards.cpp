@@ -119,7 +119,7 @@ QVector<PresetCard> ScopeCards::presetCards(const SoundConfiguration &configurat
     for (int id : order_) {
         const auto &card = cards_[id];
         result.push_back({card.source == FullMix ? "mix" : configuration.sources.value(card.source),
-            int(card.kind), card.span, !card.hidden, card.spectrumBars, card.spectrumGrid,
+            int(card.kind), card.span, !card.hidden, card.spectrum,
             card.horizontal, card.commands, card.firstChannel, card.keyboardSize, card.levels});
     }
     return result;
@@ -133,7 +133,7 @@ void ScopeCards::loadPreset(const ScopePreset &preset, ScopeViewSupport support,
         if (order_.contains(source)) { id = size(); cards_.push_back({source}); }
         auto &card = cards_[id];
         card = {source, support.supports(ScopeView(saved.view)) ? ScopeView(saved.view) : ScopeView::Waveform,
-            saved.bars, saved.grid, saved.horizontal, saved.commands,
+            saved.spectrum, saved.horizontal, saved.commands,
             std::clamp(saved.firstChannel, 0, int(preset.configuration.sources.size()) - 1), saved.keyboardSize,
             !saved.visible, saved.span, saved.levels.value_or(legacyLevels)};
         order_.push_back(id);

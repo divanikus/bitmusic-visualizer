@@ -137,7 +137,9 @@ same platform storage policy. Version 1 stores a `[Preset]` group with a hardwar
 configuration ID/family/source list, Rows/Columns, Numbers/Names/Stereo and card
 count. Ordered `[Card1]`, `[Card2]`, etc. groups store Source, View (0 waveform,
 1 spectrum, 2 keyboard, 3 piano roll, 4 pattern), Width/Height in cells, Visible,
-Bars and Grid. Optional Horizontal, Commands and FirstChannel fields retain
+Bars and Grid. Optional Mirror, RoundedBars and RoundedMirror fields store the
+mirrored style and independent cap choices. Older players display Mirror as Bars.
+Optional Horizontal, Commands and FirstChannel fields retain
 note-roll direction and pattern options. KeyboardSize stores the piano keyboard's
 percentage of the plot, defaulting to 25% when absent.
 A view unavailable for the loaded file falls back to Waveform. The file
@@ -207,20 +209,24 @@ the next launch opens in windowed mode.
 
 Spectrum shows frequency content on a logarithmic 20 Hz–20 kHz axis, with a fixed
 -80 to 0 dBFS amplitude range. It works with all supported sources, including
-Full mix. Stereo uses separate L/R plots; mono stays one plot. Full mix follows
+Full mix. Full mix follows
 output volume and mutes, so a zero-volume player has a flat Full mix spectrum.
 
-Selecting a Spectrum card reveals a compact **Style: Line / Bars** selector and
-**Grid** checkbox below View. These apply to that card immediately, including
-while paused. Grid hides both grid lines and scale labels, freeing that space for
-the plot. Defaults are Line with Grid on. Like the card's view, these options
-survive rearranging and switching views, but reset on Reset or opening a new file.
+Choose **Spectrum → Style** in the Cards sidebar or Card settings.
 
-Bars group frequencies into up to 96 logarithmic bands, adapting their count to
-card width and keeping the strongest FFT peak in each band. They use a vertical
-gradient based on the source's theme color. Stereo, channel/output dimming and
-GPU trail/glow effects work with both styles; CPU draws the same bars without
-effects. Duplicate cards can use different styles without additional decoding.
+- **Line** is the default. Line and Bars use separate plots for L and R in stereo.
+- **Bars** uses up to 96 logarithmic bands with a vertical gradient in the source color.
+- **Mirror** uses up to 48 bands in the source color. Mono extends equally above
+  and below the center. With **Stereo** enabled on a stereo source, the upper
+  half shows L and the lower half shows R. Quiet bands shrink to dots or squares.
+  Press **Shift+S** to compare the views without changing the audio.
+
+**Rounded** defaults to off for Bars and on for Mirror. Each card remembers these
+choices separately. Turn off **Grid** to hide lines and labels. Changes apply
+even while paused and survive switching views. Save a layout preset to reuse them.
+Both bar styles adapt to card width and keep the strongest FFT peak in each band.
+All styles support channel/output dimming and GPU trail/glow effects. CPU drawing
+omits the effects. Duplicate cards can use different styles without extra decoding.
 
 The analysis uses the latest 2048 samples (about 46 ms) with a Hann window and DC
 removal. Its bin spacing is about 21.5 Hz; closely spaced low-frequency tones may

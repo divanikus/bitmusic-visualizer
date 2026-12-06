@@ -56,8 +56,8 @@ void ScopeWindow::editCardSettings(int selectedCard) {
         };
         auto changed = [&, this] { musicImages_.clear(); layoutChanged(); updateViewEditor(); update(); };
         inspector->onViewChanged = [&, refresh, changed](ScopeView view) { cards_[cardId].kind = view; refresh(); changed(); };
-        inspector->onSpectrumChanged = [&, changed](bool bars, bool grid) {
-            cards_[cardId].spectrumBars = bars; cards_[cardId].spectrumGrid = grid; changed();
+        inspector->onSpectrumChanged = [&, changed](SpectrumOptions options) {
+            cards_[cardId].spectrum = options; changed();
         };
         inspector->onMusicChanged = [&, changed](const ScopeCard &options) {
             auto &card = cards_[cardId]; card.horizontal = options.horizontal; card.commands = options.commands;

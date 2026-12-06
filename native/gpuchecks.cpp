@@ -318,6 +318,14 @@ int runGpuChecks(QApplication &app, const QStringList &arguments) {
         require(brightness(capture(), {76, 60, 3, 100}) > brightness(filled, {76, 60, 3, 100}), "Spectrum bar glow missing.");
         bars.color.setAlpha(115); canvas.submit(chrome, {bars}, "dim-bars", 5, 0, false, off); pump(app);
         require(brightness(capture(), {84, 54, 32, 130}) < brightness(filled, {84, 54, 32, 130})*.6, "Muted bars are not dimmed.");
+        bars.color.setAlpha(255); bars.rounded = true; bars.mirror = true;
+        canvas.submit(chrome, {bars}, "mirror", 5, 0, false, off); pump(app);
+        const auto mirror = capture();
+        require(brightness(mirror, {80,50,4,4}) == 0 && brightness(mirror, {96,51,8,8}) > 0 &&
+                brightness(mirror, {96,51,8,8}) == brightness(mirror, {96,181,8,8}),
+                "Mirror lost rounded corners or symmetric color.");
+        canvas.submit(chrome, {bars}, "mirror", 5, 0, false, glow); pump(app);
+        require(brightness(capture(), {76,60,3,100}) > brightness(mirror, {76,60,3,100}), "Rounded Mirror glow missing.");
         log << "Spectrum bars: filled GPU geometry, gaps, gradient, glow and mute dimming PASS\n"; log.flush();
         canvas.suspend(); canvas.hide(); pump(app);
         const auto rendered = canvas.renderedFrames(); pump(app, 100);

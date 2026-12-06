@@ -78,7 +78,7 @@ int runMusicViewChecks(QApplication &app,const QStringList &args) {
         auto empty=openMusicTrack(emptyFile);
         require(empty->info().emptyVoices==VoiceMask::bit(1),"Empty channel detection hid a late entrance or sample-only trigger.");
         ScopePreset preset;preset.configuration=tracker->info().configuration;preset.rows=2;preset.columns=2;
-        preset.cards.push_back({"mix",4,{2,2},true,false,true,false,true,2,40});
+        preset.cards.push_back({"mix",4,{2,2},true,{},false,true,2,40});
         QString error;const auto presetPath=settings.filePath("roundtrip.ini");require(preset.save(presetPath,error),"Preset save failed.");
         ScopePreset restored;require(restored.load(presetPath,error)&&restored.encode()==preset.encode(),"Music view preset roundtrip failed.");
         const auto legacyPath=settings.filePath("legacy.ini");

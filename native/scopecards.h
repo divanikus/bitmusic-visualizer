@@ -19,7 +19,7 @@ struct ScopeViewSupport {
 struct ScopeCard {
     int source = 0;
     ScopeView kind = ScopeView::Waveform;
-    bool spectrumBars = false, spectrumGrid = true;
+    SpectrumOptions spectrum{};
     bool horizontal = false, commands = false;
     int firstChannel = 0;
     int keyboardSize = 25;

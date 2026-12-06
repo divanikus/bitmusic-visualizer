@@ -101,28 +101,33 @@ void ScopeWindow::addCard() {
     rebuildList(); channelList_->setCurrentRow(cards_.order().indexOf(id)); layoutChanged(); updateViewEditor();
 }
 void ScopeWindow::paintSpectrumAxes(QPainter &p, int card, const QRectF &plot, bool stereo) {
-    if (!cards_[card].spectrumGrid) return;
+    if (!cards_[card].spectrum.grid) return;
     const auto colors = theme_.colors(sourceFor(card));
     p.save(); p.setClipRect(plot, Qt::IntersectClip); p.setFont(QFont("Segoe UI", 7));
-    for (int side = 0; side < (stereo ? 2 : 1); ++side) {
+    const bool mirror = cards_[card].spectrum.style == SpectrumStyle::Mirror;
+    for (int side = 0; side < (stereo && !mirror ? 2 : 1); ++side) {
         const auto bounds = scopeSpectrumBounds(plot, stereo, side);
-        const double top = bounds.top, bottom = bounds.bottom;
-        if (bottom-top < 12) continue;
+        const auto area = scopeMirrorArea(plot, true);
+        const double top = mirror ? area.top() : bounds.top + 5, bottom = mirror ? area.bottom() : bounds.bottom;
+        if (bottom-top < (mirror ? 12 : 7)) continue;
         p.setPen(colors.axis);
-        for (int level = 0; level <= 2; ++level) {
-            const double y = bottom-(bottom-top-5)*level/2;
+        const int intervals = mirror ? 4 : 2;
+        for (int level = 0; level <= intervals; ++level) {
+            const double y = bottom-(bottom-top)*level/intervals;
             p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
         }
-        if (plot.width() > 180) {
+        if (plot.width() > 180 && (!mirror || bottom-top >= 48)) {
             p.setPen(colors.label);
-            p.drawText(QRectF(plot.left()+3, top+1, plot.width()-6, 12), Qt::AlignRight, "0 dBFS");
-            p.drawText(QRectF(plot.left()+3, bottom-13, plot.width()-6, 12), Qt::AlignRight, "-80");
+            p.drawText(QRectF(plot.left()+3, mirror ? top+1 : top-4, plot.width()-6, 12), Qt::AlignRight, "0 dBFS");
+            p.drawText(QRectF(plot.left()+3, bottom-13, plot.width()-6, 12), Qt::AlignRight, mirror ? "0 dBFS" : "-80");
+            if (mirror) p.drawText(QRectF(plot.left()+3, area.center().y()-13, plot.width()-6, 12), Qt::AlignRight, "-80");
         }
         for (int hz : {100, 1000, 10000}) {
             const double x = plot.left()+plot.width()*std::log(double(hz)/20)/std::log(1000.);
-            p.setPen(colors.axis); p.drawLine(QPointF(x, top+5), QPointF(x, bottom));
+            p.setPen(colors.axis); p.drawLine(QPointF(x, top), QPointF(x, bottom));
             p.setPen(colors.label);
-            if (plot.width() > 120) p.drawText(QRectF(x-22, bottom+1, 44, 14), Qt::AlignCenter, hz < 1000 ? "100 Hz" : hz == 1000 ? "1 kHz" : "10 kHz");
+            if (plot.width() > 120 && (!mirror || plot.height() >= 54))
+                p.drawText(QRectF(x-22, bottom+1, 44, 14), Qt::AlignCenter, hz < 1000 ? "100 Hz" : hz == 1000 ? "1 kHz" : "10 kHz");
         }
     }
     p.restore();

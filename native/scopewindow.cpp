@@ -224,9 +224,9 @@ ScopeWindow::ScopeWindow() {
             cards_[id].kind = view; layoutChanged(); updateViewEditor();
         }
     };
-    cardInspector_->onSpectrumChanged = [this](bool bars, bool grid) {
+    cardInspector_->onSpectrumChanged = [this](SpectrumOptions options) {
         if (const int id = selectedCardId(); id >= 0) {
-            cards_[id].spectrumBars = bars; cards_[id].spectrumGrid = grid;
+            cards_[id].spectrum = options;
             presetEdited(); update();
         }
     };
@@ -632,7 +632,8 @@ QByteArray ScopeWindow::chromeKey(bool dynamic) const {
     for (int ch : displayedChannels()) {
         const int source = sourceFor(ch);
         const auto &c = theme_.colors(source);
-        s << source << int(viewFor(ch)) << cards_[ch].spectrumBars << cards_[ch].spectrumGrid << cards_[ch].levels;
+        const auto &spectrum = cards_[ch].spectrum;
+        s << source << int(viewFor(ch)) << int(spectrum.style) << spectrum.grid << spectrum.rounded() << cards_[ch].levels;
         if (dynamic && viewFor(ch) == ViewKind::Keyboard) {
             const auto pitches = keyboardPitches(ch);
             s << pitches.size();
@@ -673,12 +674,24 @@ QVector<ScopeLane> ScopeWindow::waveLanes() {
             if (laneDimmed(source, stereo, side)) lane.color.setAlpha(115);
             if (kind == ViewKind::Spectrum) {
                 const auto &bins = side ? spectrum->right : spectrum->left;
-                const auto bounds = scopeSpectrumBounds(plot, stereo, side, cards_[card].spectrumGrid);
-                if (bounds.bottom - bounds.top <= 5) continue;
-                if (cards_[card].spectrumBars) {
-                    lane.bars = scopeSpectrumBars(bins, QRectF(plot.left(), bounds.top + 5, plot.width(), bounds.height));
-                    lane.clip = QRectF(plot.left(), bounds.top, plot.width(), bounds.bottom - bounds.top);
-                } else lane.points = scopeSpectrumLine(bins, plot, bounds);
+                const auto &options = cards_[card].spectrum;
+                lane.rounded = options.rounded();
+                lane.mirror = options.style == SpectrumStyle::Mirror;
+                if (lane.mirror) {
+                    const auto area = scopeMirrorArea(plot, options.grid);
+                    lane.bars = scopeMirrorBars(bins, area);
+                    if (stereo) {
+                        if (side) lane.clip.setTop(area.center().y());
+                        else lane.clip.setBottom(area.center().y());
+                    }
+                } else {
+                    const auto bounds = scopeSpectrumBounds(plot, stereo, side, options.grid);
+                    if (bounds.bottom - bounds.top <= 5) continue;
+                    if (options.style == SpectrumStyle::Bars) {
+                        lane.bars = scopeSpectrumBars(bins, QRectF(plot.left(), bounds.top + 5, plot.width(), bounds.height));
+                        lane.clip = QRectF(plot.left(), bounds.top, plot.width(), bounds.bottom - bounds.top);
+                    } else lane.points = scopeSpectrumLine(bins, plot, bounds);
+                }
             } else lane.points = scopeWavePoints(side ? right : left, *wave, plot, stereo, side);
             lanes.push_back(std::move(lane));
         }
@@ -862,19 +875,31 @@ void ScopeWindow::paintContents(QPainter &p, bool waves) {
                 auto color = colors.label;
                 if (muted || !(state_.outputMask & (1u << side))) color.setAlpha(115);
                 p.setPen(color); p.setFont(QFont("Segoe UI", 8));
-                p.drawText(QPointF(plot.left(), plot.top() + plot.height() * (.09 + .5 * side)), side ? "R" : "L");
+                const bool mirror = viewFor(channel) == ViewKind::Spectrum && cards_[channel].spectrum.style == SpectrumStyle::Mirror;
+                const double y = mirror ? (side ? scopeMirrorArea(plot, cards_[channel].spectrum.grid).bottom()-1 : plot.top()+11)
+                                        : plot.top() + plot.height() * (.09 + .5 * side);
+                p.drawText(QPointF(plot.left(), y), side ? "R" : "L");
             }
         }
         if (!waves) { p.restore(); return; }
         p.setClipRect(plot, Qt::IntersectClip);
         for (const auto &lane : lanes) if (lane.id/2 == channel) {
             if (!lane.bars.isEmpty()) {
+                p.save();
+                p.setClipRect(lane.clip, Qt::IntersectClip);
                 p.setPen(Qt::NoPen);
+                p.setBrush(lane.color);
                 for (const auto &bar : lane.bars) {
-                    QLinearGradient gradient(bar.bottomLeft(), bar.topLeft());
-                    gradient.setColorAt(0, lane.color.darker(135)); gradient.setColorAt(1, lane.color.lighter(125));
-                    p.fillRect(bar, gradient);
+                    if (!lane.mirror) {
+                        QLinearGradient gradient(bar.bottomLeft(), bar.topLeft());
+                        gradient.setColorAt(0, lane.color.darker(135)); gradient.setColorAt(1, lane.color.lighter(125));
+                        p.setBrush(gradient);
+                    }
+                    const double radius = lane.rounded ? std::min(bar.width(), bar.height())*.5 : 0;
+                    if (radius > 0) p.drawRoundedRect(bar, radius, radius);
+                    else p.drawRect(bar);
                 }
+                p.restore();
             } else if (!lane.points.isEmpty()) {
                 QPainterPath line; line.moveTo(lane.points.front());
                 for (int j = 1; j < lane.points.size(); ++j) line.lineTo(lane.points[j]);

@@ -76,10 +76,11 @@ void checkPresets(QApplication &app, const QString &directory, QTextStream &log)
 
     ScopePreset preset; preset.configuration = nes.configuration; preset.rows = 3; preset.columns = 3;
     preset.numbers = false; preset.stereo = true;
-    preset.cards = {{"nes.apu:2", 2, {2,1}}, {"nes.apu:0", 1, {1,2}, true, true, false},
+    preset.cards = {{"nes.apu:2", 2, {2,1}}, {"nes.apu:0", 1, {1,2}, true, {SpectrumStyle::Bars, false}},
         {"nes.apu:0", 0, {1,1}, false}, {"mix", 1, {3,1}}, {"nes.apu:4", 0, {1,1}, false}};
     for (auto &card : preset.cards) card.levels = false;
     preset.cards[0].levels = true;
+    preset.cards[3].spectrum = {SpectrumStyle::Mirror, false, true, false};
     const auto presetsDir = playerPresetsDirectory(); require(QDir().mkpath(presetsDir), "Cannot create presets directory.");
     const auto baseFile = QDir(presetsDir).filePath("NES studio.ini"); QString error;
     require(preset.save(baseFile, error), "Preset write failed.");
@@ -95,6 +96,7 @@ void checkPresets(QApplication &app, const QString &directory, QTextStream &log)
     const auto untouched = loaded.encode();
     for (const auto &bad : {QByteArray("[Preset]\nVersion=99\n"), preset.encode().replace("Source=nes.apu:0", "Source=unrelated:0"),
             preset.encode().replace("Rows=3", "Rows=999"), preset.encode().replace("Cards=5", "Cards=999999"),
+            preset.encode().replace("Mirror=1", "Mirror=2"), preset.encode().replace("RoundedBars=1", "RoundedBars=9"),
             preset.encode().replace("View=2", "View=-1")}) {
         write(storage.filePath("bad.ini"), bad);
         require(!loaded.load(storage.filePath("bad.ini"), error) && loaded.encode() == untouched, "Invalid preset partly applied.");
@@ -117,6 +119,9 @@ void checkPresets(QApplication &app, const QString &directory, QTextStream &log)
         "Preset apply did not restore grid/labels/stereo/cards atomically.");
     require(scope.visibleChannels() == QVector<int>({2,0,ScopeTheme::FullMix}) && list->item(0)->data(Qt::UserRole).toInt() == 2,
         "Preset lost order, hidden duplicate or Full mix placement.");
+    list->setCurrentRow(3);
+    require(scope.findChild<QComboBox *>("spectrumStyle")->currentText() == "Mirror" &&
+        !scope.findChild<QCheckBox *>("spectrumRounded")->isChecked(), "Preset lost square Mirror style.");
     list->setCurrentRow(1);
     require(view->currentIndex() == 1 && scope.findChild<QComboBox *>("spectrumStyle")->currentIndex() == 1 &&
         !scope.findChild<QCheckBox *>("spectrumGrid")->isChecked(), "Preset lost spectrum options.");
@@ -175,7 +180,7 @@ void checkPresets(QApplication &app, const QString &directory, QTextStream &log)
         PlayerWindow playerWindow; playerWindow.player().setVolume(0); playerWindow.show();
         for (const auto &info : {nes, vgz}) {
             ScopePreset live; live.configuration = info.configuration; live.rows = 4; live.columns = 3; live.stereo = true;
-            live.cards = {{live.configuration.sources[0], 1, {2,1}, true, true, false},
+            live.cards = {{live.configuration.sources[0], 1, {2,1}, true, {SpectrumStyle::Mirror, false}},
                 {live.configuration.sources[0], 2, {2,1}}, {"mix", 0, {3,1}}};
             const auto file = info.configuration.family + " live.ini";
             require(live.save(QDir(presetsDir).filePath(file), error), "Cannot save live test preset.");

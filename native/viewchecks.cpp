@@ -148,6 +148,15 @@ void checkSpectrum(QTextStream& log) {
         require(!bars.isEmpty() && bars.size() <= 96, "Bar bands lost a narrow FFT peak or exceeded their bound.");
         for (const auto &bar : bars) require(area.contains(bar) && std::abs(bar.height()-90) < .01,
             "Spectrum bar is outside the plot or has the wrong dBFS height.");
+        const auto dots = scopeMirrorBars(dc, area), mirror = scopeMirrorBars(peakBins, area);
+        require(!dots.isEmpty() && dots.size() == mirror.size() && dots.size() <= 48, "Mirror band count changed with level.");
+        bool found = false;
+        for (int i = 0; i < dots.size(); ++i) {
+            require(area.contains(mirror[i]) && qFuzzyCompare(mirror[i].center().y(), area.center().y()) &&
+                    qFuzzyCompare(dots[i].height(), dots[i].width()), "Mirror lost its center, bounds or silent dots.");
+            found |= mirror[i].height() > dots[i].height();
+        }
+        require(found, "Mirror lost the narrow FFT peak.");
     }
     QElapsedTimer timer; timer.start(); for (int i = 0; i < 64; ++i) scopeSpectrum(copy);
     log << "Spectrum: frequency/dBFS, silence, immutable input, bar peak preservation and bounds PASS; 64 transforms " << timer.elapsed() << " ms\n"; log.flush();
@@ -169,6 +178,7 @@ void checkSpectrumControls(QApplication& app, const QString& directory, QTextStr
     auto view = scope.findChild<QComboBox*>("cardView");
     auto style = scope.findChild<QComboBox*>("spectrumStyle");
     auto grid = scope.findChild<QCheckBox*>("spectrumGrid");
+    auto rounded = scope.findChild<QCheckBox*>("spectrumRounded");
     list->setCurrentRow(0); require(!style->isVisible(), "Spectrum controls shown for a waveform.");
     view->setCurrentIndex(1); pump(app);
     require(style->isVisible() && style->currentIndex() == 0 && grid->isChecked(), "Spectrum defaults/controls missing.");
@@ -184,8 +194,33 @@ void checkSpectrumControls(QApplication& app, const QString& directory, QTextStr
     style->setCurrentIndex(1); const auto bars = capture();
     require(bars != line, "Bars did not replace paused spectrum line.");
     bars.save(QDir(directory).filePath("native-spectrum-bars.png"));
+    require(rounded && rounded->isVisible() && !rounded->isChecked(), "Bars no longer default to square corners.");
+    rounded->click(); require(capture() != bars, "Rounded Bars did not redraw.");
+    rounded->click();
+    style->setCurrentText("Mirror");
+    require(rounded->isChecked(), "Mirror should start with round caps.");
+    auto stereo = scope.findChild<QCheckBox*>("scopeStereo");
+    stereo->setChecked(false);
+    const auto mono = capture();
+    mono.save(QDir(directory).filePath("native-mirror-mono.png"));
+    rounded->click(); require(capture() != mono, "Square Mirror did not redraw.");
+    rounded->click();
+    stereo->setChecked(true);
+    const auto split = capture();
+    split.save(QDir(directory).filePath("native-mirror-stereo.png"));
+    require(split != mono, "Mirror stereo did not split the signal.");
+    frame.right[0].fill(0); ++frame.positionMs; scope.present(state, frame);
+    const auto leftOnly = capture();
+    const auto top = QRect(0, 0, split.width(), split.height()/2);
+    require(leftOnly != split && leftOnly.copy(top) == split.copy(top), "Right PCM did not exclusively change the lower half.");
+    frame.right[0] = right; ++frame.positionMs; scope.present(state, frame);
+    grid->click(); const auto mirrorGrid = capture();
+    require(mirrorGrid != split, "Mirror grid did not redraw.");
+    scope.grab().save(QDir(directory).filePath("native-mirror-editor.png"));
+    grid->click(); style->setCurrentIndex(1);
+    require(!rounded->isChecked(), "Mirror changed rounding for ordinary Bars.");
     list->setCurrentRow(1); view->setCurrentIndex(1);
-    require(style->currentIndex()==0 && grid->isChecked(), "Spectrum settings leaked to another card.");
+    require(style->currentIndex()==0 && grid->isChecked() && !rounded->isVisible(), "Spectrum settings leaked to another card.");
     list->setCurrentRow(0); require(style->currentIndex()==1 && !grid->isChecked(), "Card settings were lost on selection.");
     view->setCurrentIndex(2); require(!style->isVisible(), "Spectrum controls shown for Keyboard.");
     view->setCurrentIndex(1); require(style->currentIndex()==1 && !grid->isChecked(), "Switching views lost spectrum options.");

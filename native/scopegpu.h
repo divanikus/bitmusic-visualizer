@@ -13,6 +13,7 @@ struct ScopeLane {
     QVector<QPointF> points;
     QVector<QRectF> bars;
     float lineWidth = 1.6f;
+    bool rounded = false, mirror = false;
 };
 struct ScopeMeter { QRectF rect; QColor color; int card = -1; };
 struct ScopeOverlay { int id=0; QRectF rect; QImage image; };

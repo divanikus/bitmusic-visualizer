@@ -37,10 +37,19 @@ struct SceneRoot : QSGNode {
 QSGGeometryNode *bars(const ScopeLane &lane, const ScopeEffects &effects, qreal dpr) {
     if (lane.bars.isEmpty()) return nullptr;
     const float halo = effects.glow ? effects.glowStrength*.3f : 0.f;
-    auto geometry = new QSGGeometry(QSGGeometry::defaultAttributes_ColoredPoint2D(), int(lane.bars.size())*(halo > 0 ? 54 : 30));
+    // Four points per quarter circle. The same outline drives fill, AA and glow.
+    constexpr double c = .8660254037844386;
+    static const std::array<QPointF, 16> normals{{
+        {-1,0}, {-c,-.5}, {-.5,-c}, {0,-1}, {0,-1}, {.5,-c}, {c,-.5}, {1,0},
+        {1,0}, {c,.5}, {.5,c}, {0,1}, {0,1}, {-.5,c}, {-c,.5}, {-1,0}
+    }};
+    const int count = lane.rounded ? int(normals.size()) : 4;
+    const int verticesPerBar = (count-2)*3 + count*(halo > 0 ? 12 : 6);
+    auto geometry = new QSGGeometry(QSGGeometry::defaultAttributes_ColoredPoint2D(), int(lane.bars.size())*verticesPerBar);
     geometry->setDrawingMode(QSGGeometry::DrawTriangles);
     auto vertices = geometry->vertexDataAsColoredPoint2D();
-    const QColor top = lane.color.lighter(125), bottom = lane.color.darker(135);
+    const QColor top = lane.mirror ? lane.color : lane.color.lighter(125);
+    const QColor bottom = lane.mirror ? lane.color : lane.color.darker(135);
     int out = 0;
     auto vertex = [&](QPointF point, const QColor &color, float opacity) {
         opacity *= float(color.alphaF());
@@ -48,23 +57,40 @@ QSGGeometryNode *bars(const ScopeLane &lane, const ScopeEffects &effects, qreal 
             uchar(color.green()*opacity), uchar(color.blue()*opacity), uchar(255*opacity));
     };
     auto corners = [](const QRectF &r) { return std::array<QPointF, 4>{r.topLeft(), r.topRight(), r.bottomRight(), r.bottomLeft()}; };
-    auto ring = [&](const QRectF &outer, float a, const QRectF &inner, float b) {
-        const auto o = corners(outer), i = corners(inner);
-        for (int edge = 0; edge < 4; ++edge) {
-            const int next = (edge+1)%4;
-            const QColor ca = edge < 2 ? top : bottom, cb = next < 2 ? top : bottom;
-            vertex(o[edge], ca, a); vertex(o[next], cb, a); vertex(i[edge], ca, b);
-            vertex(i[edge], ca, b); vertex(o[next], cb, a); vertex(i[next], cb, b);
-        }
-    };
+    std::array<QPointF, 16> core, aa, outer;
+    std::array<QColor, 16> colors;
+    const double fringe = 1./dpr;
     for (const auto &r : lane.bars) {
-        const double fringe = 1./dpr;
-        const auto aa = r.adjusted(-fringe, -fringe, fringe, fringe);
-        if (halo > 0) ring(r.adjusted(-4, -4, 4, 4), 0, aa, halo);
-        ring(aa, halo, r, 1);
-        vertex(r.topLeft(), top, 1); vertex(r.topRight(), top, 1); vertex(r.bottomLeft(), bottom, 1);
-        vertex(r.bottomLeft(), bottom, 1); vertex(r.topRight(), top, 1); vertex(r.bottomRight(), bottom, 1);
+        const double radius = lane.rounded ? std::min(r.width(), r.height())*.5 : 0.;
+        const auto centers = corners(r.adjusted(radius, radius, -radius, -radius));
+        for (int i = 0; i < count; ++i) {
+            const auto normal = lane.rounded ? normals[i] : QPointF(i == 0 || i == 3 ? -1 : 1, i < 2 ? -1 : 1);
+            core[i] = centers[lane.rounded ? i/4 : i] + normal*radius;
+            aa[i] = core[i] + normal*fringe;
+            if (halo > 0) outer[i] = core[i] + normal*4.;
+            if (lane.mirror) colors[i] = lane.color;
+            else if (!lane.rounded) colors[i] = i < 2 ? top : bottom;
+            else {
+                const double t = (core[i].y()-r.top())/r.height();
+                auto mix = [t](int a, int b) { return qRound(a + (b-a)*t); };
+                colors[i] = QColor(mix(top.red(),bottom.red()), mix(top.green(),bottom.green()),
+                                   mix(top.blue(),bottom.blue()), lane.color.alpha());
+            }
+        }
+        auto ring = [&](const auto &outside, float a, const auto &inside, float b) {
+            for (int i = 0; i < count; ++i) {
+                const int j = (i+1)%count;
+                vertex(outside[i], colors[i], a); vertex(outside[j], colors[j], a); vertex(inside[i], colors[i], b);
+                vertex(inside[i], colors[i], b); vertex(outside[j], colors[j], a); vertex(inside[j], colors[j], b);
+            }
+        };
+        if (halo > 0) ring(outer, 0, aa, halo);
+        ring(aa, halo, core, 1);
+        for (int i = 1; i < count-1; ++i) {
+            vertex(core[0], colors[0], 1); vertex(core[i], colors[i], 1); vertex(core[i+1], colors[i+1], 1);
+        }
     }
+    Q_ASSERT(out == geometry->vertexCount());
     auto node = new QSGGeometryNode;
     node->setGeometry(geometry); node->setFlag(QSGNode::OwnsGeometry);
     node->setMaterial(new QSGVertexColorMaterial); node->setFlag(QSGNode::OwnsMaterial);

@@ -36,7 +36,7 @@ void checkInspector() {
     int viewEdits = 0, spectrumEdits = 0, musicEdits = 0;
     ScopeCard music;
     inspector.onViewChanged = [&](ScopeView) { ++viewEdits; };
-    inspector.onSpectrumChanged = [&](bool, bool) { ++spectrumEdits; };
+    inspector.onSpectrumChanged = [&](SpectrumOptions) { ++spectrumEdits; };
     inspector.onMusicChanged = [&](const ScopeCard &options) { ++musicEdits; music = options; };
     ScopeCard card; card.source = ScopeCards::FullMix; card.kind = ScopeView::Pattern;
     card.firstChannel = 2; card.keyboardSize = 65; card.commands = true; card.horizontal = true;
@@ -106,7 +106,7 @@ void checkCardState() {
     require(cards.order() == QVector<int>({0, 1, 2, ScopeCards::FullMix}) &&
             cards[1].hidden && cards[ScopeCards::FullMix].hidden, "Initial card visibility or source IDs changed.");
     cards[0].span = {2, 2};
-    const int extra = cards.add({0, ScopeView::Spectrum, true, false}, 0);
+    const int extra = cards.add({0, ScopeView::Spectrum, {SpectrumStyle::Bars, false}}, 0);
     require(extra > ScopeCards::FullMix && cards.order()[1] == extra && cards.sourceFor(extra) == 0,
             "Duplicate card lost its independent ID, source or insertion position.");
     cards.toggleSourceVisibility(0);
@@ -117,12 +117,12 @@ void checkCardState() {
     require(!cards.order().contains(0), "Show all restored a removed card.");
     cards.remove(extra);
     const int reused = cards.add({2, ScopeView::Keyboard}, 2);
-    require(reused == extra && cards[reused].span == QSize(1, 1) && !cards[reused].spectrumBars &&
-            cards[reused].spectrumGrid, "Reused card ID retained removed card options.");
+    require(reused == extra && cards[reused].span == QSize(1, 1) && cards[reused].spectrum.style == SpectrumStyle::Line &&
+            cards[reused].spectrum.grid, "Reused card ID retained removed card options.");
 
     ScopePreset preset; preset.configuration.sources = {"voice:0", "voice:1", "voice:2"};
     preset.rows = 3; preset.columns = 3;
-    preset.cards = {{"voice:2", 4, {2, 2}, true, true, false, true, true, 2, 60},
+    preset.cards = {{"voice:2", 4, {2, 2}, true, {SpectrumStyle::Bars, false}, true, true, 2, 60},
                     {"mix", 3, {1, 2}, false}, {"voice:2", 1, {1, 1}, false}, {"voice:0", 2}};
     for (auto &card : preset.cards) card.levels = false;
     preset.cards[0].levels = true;
@@ -213,6 +213,8 @@ void checkLayoutSpans(QApplication &app, const QString &directory, QTextStream &
                 auto type = dialog->findChild<QComboBox *>("cardView");
                 type->setCurrentIndex(type->findData(int(ScopeView::Spectrum)));
                 require(dialog->findChild<QComboBox *>("spectrumStyle")->isVisible(), "View options did not follow dialog type.");
+                dialog->findChild<QComboBox *>("spectrumStyle")->setCurrentText("Mirror");
+                dialog->findChild<QCheckBox *>("spectrumRounded")->setChecked(false);
                 dialog->findChild<QCheckBox *>("cardLevels")->setChecked(true);
                 require(allLevels->checkState() == Qt::PartiallyChecked, "Dialog Levels preview was not applied.");
                 if (accept) {
@@ -226,6 +228,8 @@ void checkLayoutSpans(QApplication &app, const QString &directory, QTextStream &
         if (failure) std::rethrow_exception(failure);
         require(cardLevels->isChecked() == accept && scope.findChild<QComboBox *>("cardView")->currentData().toInt() ==
                 int(accept ? ScopeView::Spectrum : ScopeView::Waveform), "Dialog Save/Cancel lost view or levels state.");
+        require(scope.findChild<QComboBox *>("spectrumStyle")->currentText() == (accept ? "Mirror" : "Line") &&
+                !scope.findChild<QCheckBox *>("spectrumRounded")->isChecked(), "Dialog Save/Cancel lost spectrum settings.");
     }
     scope.findChild<QComboBox *>("cardView")->setCurrentIndex(0); allLevels->setChecked(false); pump(app);
     log << "Card dialog: contextual options, per-card Levels, live preview, Save/Cancel and mixed all-card toggle PASS\n";

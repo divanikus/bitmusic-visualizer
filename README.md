@@ -12,6 +12,7 @@ spectra and piano keyboards. Listen to individual voices and explore the full mi
 - Playback, seeking, repeat and subsongs; channel mute/Solo and L/R output switches.
 - Editable M3U/M3U8 playlists, shuffle and repeat for a track or the whole playlist.
 - Waveform, spectrum and keyboard cards, with optional stereo display and level meters.
+- [Spectrum styles](docs/VISUALIZATION.md#spectrum) include Line, Bars and Mirror. Mirror puts the left channel above the center and the right below it.
 - MIDI piano rolls with falling notes; tracker patterns with a live playback row.
 - Drag, resize and hide cards; save layouts and defaults for each sound configuration.
 - Color themes, GPU glow/trails, 30/60/120 FPS targets and a CPU fallback renderer.

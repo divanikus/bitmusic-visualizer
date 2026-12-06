@@ -5,7 +5,7 @@
 #include <algorithm>
 namespace {
 constexpr double Pi = 3.14159265358979323846;
-// Both spectrum styles preserve the peak of each logarithmic frequency band.
+// All spectrum styles preserve the peak of each logarithmic frequency band.
 float bandPeak(const QVector<float> &bins, int band, int count) {
     const double low = 20 * std::pow(1000., double(band) / count);
     const double high = 20 * std::pow(1000., double(band + 1) / count);
@@ -83,6 +83,26 @@ QVector<QRectF> scopeSpectrumBars(const QVector<float>& bins, const QRectF& area
         const float db = bandPeak(bins, i, count);
         const double height = area.height()*std::clamp((db+80)/80., 0., 1.);
         if (height > .01) bars.push_back({area.left()+step*i+gap/2, area.bottom()-height, step-gap, height});
+    }
+    return bars;
+}
+
+QRectF scopeMirrorArea(const QRectF &plot, bool grid) {
+    const bool labels = grid && plot.height() >= 54 && plot.width() > 120;
+    return plot.adjusted(0, 2, 0, labels ? -16 : -2);
+}
+
+QVector<QRectF> scopeMirrorBars(const QVector<float> &bins, const QRectF &area) {
+    QVector<QRectF> bars;
+    if (bins.size() < 2 || area.width() < 2 || area.height() < 2) return bars;
+    const int count = std::clamp(int(area.width()/14), 1, 48);
+    const double step = area.width()/count;
+    const double width = std::min({step*.42, 12., area.height()*.5});
+    bars.reserve(count);
+    for (int i = 0; i < count; ++i) {
+        const double level = std::clamp((bandPeak(bins, i, count)+80)/80., 0., 1.);
+        const double height = width + (area.height()-width)*level;
+        bars.push_back({area.left()+step*(i+.5)-width*.5, area.center().y()-height*.5, width, height});
     }
     return bars;
 }
