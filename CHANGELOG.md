@@ -8,6 +8,8 @@ not published GitHub releases. Unreleased lists changes made after the latest ta
 
 ## Unreleased
 
+## [0.12.0](https://github.com/divanikus/bitmusic-visualizer/releases/tag/v0.12.0) — 2026-12-06
+
 ### Added
 
 - **Spectrum → Mirror** reflects mono around the center. In stereo, the left channel rises above the center and the right extends below it.
