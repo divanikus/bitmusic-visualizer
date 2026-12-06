@@ -138,8 +138,9 @@ configuration ID/family/source list, Rows/Columns, Numbers/Names/Stereo and card
 count. Ordered `[Card1]`, `[Card2]`, etc. groups store Source, View (0 waveform,
 1 spectrum, 2 keyboard, 3 piano roll, 4 pattern), Width/Height in cells, Visible,
 Bars and Grid. Optional Mirror, RoundedBars and RoundedMirror fields store the
-mirrored style and independent cap choices. BarCount and MirrorCount store fixed
-band counts (1–256). An absent field or zero selects Auto for that style.
+mirrored style and independent cap choices. The optional Bands field stores
+one count for both styles (1–256, default 96). When importing older presets
+with both BarCount and MirrorCount, the active bar style takes precedence.
 Older players display Mirror as Bars.
 Optional Horizontal, Commands and FirstChannel fields retain
 note-roll direction and pattern options. KeyboardSize stores the piano keyboard's
@@ -223,13 +224,11 @@ Choose **Spectrum → Style** in the Cards sidebar or Card settings.
   half shows L and the lower half shows R. Quiet bands shrink to dots or squares.
   Press **Shift+S** to compare the views without changing the audio.
 
-**Bands** lets you drag the slider or type a count from 1 to 256. A fixed count
-stays the same when you resize the card. Move the slider fully left for **Auto**,
-the default. Auto follows the available width up to 96 bands for Bars and 48 for
-Mirror. Try 96 in Mirror for closer spacing on a wide card.
+**Bands** defaults to 96. Drag the slider or type a count from 1 to 256.
+Each card keeps its count when you resize it or switch between Bars and Mirror.
 
-**Rounded** defaults to off for Bars and on for Mirror. Each card remembers the
-count and rounding separately for each style. Turn off **Grid** to hide lines and labels. Changes apply
+**Rounded** defaults to off for Bars and on for Mirror. Each card remembers
+rounding separately for each style. Turn off **Grid** to hide lines and labels. Changes apply
 even while paused and survive switching views. Save a layout preset to reuse them.
 Both styles keep the strongest FFT peak in each logarithmic frequency band.
 All styles support channel/output dimming and GPU trail/glow effects. CPU drawing

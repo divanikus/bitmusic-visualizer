@@ -39,18 +39,17 @@ ScopeCardInspector::ScopeCardInspector(QWidget *parent, bool settingsButton) : Q
     auto bandsLayout = new QHBoxLayout(bandsRow_); bandsLayout->setContentsMargins(0, 0, 0, 0);
     bandsSlider_ = new QSlider(Qt::Horizontal); bandsSlider_->setObjectName("spectrumBandsSlider");
     bands_ = new QSpinBox; bands_->setObjectName("spectrumBands");
-    bands_->setRange(0, SpectrumOptions::MaxBands); bands_->setSpecialValueText("Auto");
+    bands_->setRange(1, SpectrumOptions::MaxBands);
     bandsSlider_->setRange(bands_->minimum(), bands_->maximum());
     bandsSlider_->setAccessibleName("Spectrum bands"); bands_->setAccessibleName("Number of spectrum bands");
-    bandsRow_->setToolTip("Set a fixed band count or move all the way left for Auto, which follows the card width.");
+    bandsRow_->setToolTip("Bars and Mirror share the same number of bands on this card.");
     bandsLayout->addWidget(new QLabel("Bands")); bandsLayout->addWidget(bandsSlider_, 1);
     bandsLayout->addWidget(bands_); layout->addWidget(bandsRow_); bandsRow_->hide();
     connect(bandsSlider_, &QSlider::valueChanged, bands_, &QSpinBox::setValue);
     connect(bands_, &QSpinBox::valueChanged, this, [this](int value) {
         const QSignalBlocker block(bandsSlider_);
         bandsSlider_->setValue(value);
-        if (spectrum_.style == SpectrumStyle::Mirror) spectrum_.mirrorCount = value;
-        else spectrum_.barCount = value;
+        spectrum_.bands = value;
         if (onSpectrumChanged) onSpectrumChanged(spectrum_);
     });
     keyboardHint_ = new QLabel; keyboardHint_->setObjectName("keyboardHint"); keyboardHint_->setWordWrap(true);
@@ -120,8 +119,8 @@ void ScopeCardInspector::syncBarControls() {
     spectrumRounded_->setVisible(visible);
     spectrumRounded_->setChecked(spectrum_.rounded());
     bandsRow_->setVisible(visible);
-    bands_->setValue(spectrum_.bands());
-    bandsSlider_->setValue(spectrum_.bands());
+    bands_->setValue(spectrum_.bands);
+    bandsSlider_->setValue(spectrum_.bands);
 }
 void ScopeCardInspector::setCard(const ScopeCard *card, const QString &name, ScopeViewSupport support,
                                  const QString &keyboardHint, int sources) {

@@ -634,7 +634,7 @@ QByteArray ScopeWindow::chromeKey(bool dynamic) const {
         const auto &c = theme_.colors(source);
         const auto &spectrum = cards_[ch].spectrum;
         s << source << int(viewFor(ch)) << int(spectrum.style) << spectrum.grid << spectrum.rounded()
-          << spectrum.bands() << cards_[ch].levels;
+          << spectrum.bands << cards_[ch].levels;
         if (dynamic && viewFor(ch) == ViewKind::Keyboard) {
             const auto pitches = keyboardPitches(ch);
             s << pitches.size();
@@ -680,7 +680,7 @@ QVector<ScopeLane> ScopeWindow::waveLanes() {
                 lane.mirror = options.style == SpectrumStyle::Mirror;
                 if (lane.mirror) {
                     const auto area = scopeMirrorArea(plot, options.grid);
-                    lane.bars = scopeMirrorBars(bins, area, options.mirrorCount);
+                    lane.bars = scopeMirrorBars(bins, area, options.bands);
                     if (stereo) {
                         if (side) lane.clip.setTop(area.center().y());
                         else lane.clip.setBottom(area.center().y());
@@ -690,7 +690,7 @@ QVector<ScopeLane> ScopeWindow::waveLanes() {
                     if (bounds.bottom - bounds.top <= 5) continue;
                     if (options.style == SpectrumStyle::Bars) {
                         lane.bars = scopeSpectrumBars(bins, QRectF(plot.left(), bounds.top + 5, plot.width(), bounds.height),
-                                                      options.barCount);
+                                                      options.bands);
                         lane.clip = QRectF(plot.left(), bounds.top, plot.width(), bounds.bottom - bounds.top);
                     } else lane.points = scopeSpectrumLine(bins, plot, bounds);
                 }

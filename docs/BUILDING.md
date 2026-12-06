@@ -111,7 +111,7 @@ counts are not monitor-presented FPS. Add `--software-scopes` to check CPU drawi
 `--self-test test-output --views-only` checks spectra, NES/PSG/GBS/AY pitch-state capture,
 multi-note keyboards, duplicate cards, audio continuity and transport changes.
 It also checks per-source analysis reuse/invalidation, pitch cadence and rewind,
-wave/spectrum geometry, automatic and fixed band counts, Mirror silence and L/R isolation, per-style rounding,
+wave/spectrum geometry, shared band counts across styles and sizes, Mirror silence and L/R isolation, per-style rounding,
 and missing physical-side fallbacks with Stereo off.
 Add `--software-scopes` for CPU rendering. These checks also run in the complete native suite.
 

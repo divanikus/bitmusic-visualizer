@@ -80,11 +80,23 @@ void checkPresets(QApplication &app, const QString &directory, QTextStream &log)
         {"nes.apu:0", 0, {1,1}, false}, {"mix", 1, {3,1}}, {"nes.apu:4", 0, {1,1}, false}};
     for (auto &card : preset.cards) card.levels = false;
     preset.cards[0].levels = true;
-    preset.cards[3].spectrum = {SpectrumStyle::Mirror, false, true, false, 43, 128};
+    preset.cards[3].spectrum = {SpectrumStyle::Mirror, false, true, false, 128};
     const auto presetsDir = playerPresetsDirectory(); require(QDir().mkpath(presetsDir), "Cannot create presets directory.");
     const auto baseFile = QDir(presetsDir).filePath("NES studio.ini"); QString error;
     require(preset.save(baseFile, error), "Preset write failed.");
     ScopePreset loaded; require(loaded.load(baseFile, error) && loaded.encode() == preset.encode(), "Preset INI roundtrip lost layout state.");
+    const auto oldCounts = preset.encode().replace("Bands=128", "BarCount=43\nMirrorCount=128");
+    auto checkLegacy = [&](const QByteArray &data, int expected) {
+        const auto path = storage.filePath(QString("legacy-%1.ini").arg(expected));
+        write(path, data);
+        ScopePreset legacy;
+        require(legacy.load(path, error) && legacy.cards[3].spectrum.bands == expected,
+                "Legacy spectrum counts did not migrate to the shared band count.");
+    };
+    checkLegacy(oldCounts, 128);
+    checkLegacy(QByteArray(oldCounts).replace("Mirror=1", "Mirror=0"), 43);
+    checkLegacy(preset.encode().replace("Bands=128", "BarCount=43"), 43);
+    checkLegacy(preset.encode().replace("Bands=128", "MirrorCount=0"), 96);
     auto imported = loaded.adapted(vrc6.configuration);
     for (auto &card : imported.cards) if (!card.levels) card.levels = false;
     require(imported.cards.size() == preset.cards.size()+3 && imported.cards[1].source == "nes.apu:0" &&
@@ -97,7 +109,7 @@ void checkPresets(QApplication &app, const QString &directory, QTextStream &log)
     for (const auto &bad : {QByteArray("[Preset]\nVersion=99\n"), preset.encode().replace("Source=nes.apu:0", "Source=unrelated:0"),
             preset.encode().replace("Rows=3", "Rows=999"), preset.encode().replace("Cards=5", "Cards=999999"),
             preset.encode().replace("Mirror=1", "Mirror=2"), preset.encode().replace("RoundedBars=1", "RoundedBars=9"),
-            preset.encode().replace("BarCount=43", "BarCount=-1"), preset.encode().replace("MirrorCount=128", "MirrorCount=257"),
+            preset.encode().replace("Bands=128", "Bands=0"), preset.encode().replace("Bands=128", "Bands=257"),
             preset.encode().replace("View=2", "View=-1")}) {
         write(storage.filePath("bad.ini"), bad);
         require(!loaded.load(storage.filePath("bad.ini"), error) && loaded.encode() == untouched, "Invalid preset partly applied.");
@@ -125,7 +137,7 @@ void checkPresets(QApplication &app, const QString &directory, QTextStream &log)
     require(scope.findChild<QComboBox *>("spectrumStyle")->currentText() == "Mirror" &&
         !scope.findChild<QCheckBox *>("spectrumRounded")->isChecked(), "Preset lost square Mirror style.");
     list->setCurrentRow(1);
-    require(scope.findChild<QSpinBox *>("spectrumBands")->value() == 0, "Missing band count did not use Auto.");
+    require(scope.findChild<QSpinBox *>("spectrumBands")->value() == 96, "Missing band count did not use the default.");
     require(view->currentIndex() == 1 && scope.findChild<QComboBox *>("spectrumStyle")->currentIndex() == 1 &&
         !scope.findChild<QCheckBox *>("spectrumGrid")->isChecked(), "Preset lost spectrum options.");
     save(scope, "Roundtrip"); ScopePreset saved;

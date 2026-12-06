@@ -77,7 +77,7 @@ QVector<QPointF> scopeSpectrumLine(const QVector<float> &bins, const QRectF &plo
 QVector<QRectF> scopeSpectrumBars(const QVector<float>& bins, const QRectF& area, int bands) {
     QVector<QRectF> bars;
     if (bins.size() < 2 || area.width() < 2 || area.height() <= 0) return bars;
-    const int count = bands > 0 ? std::min(bands, SpectrumOptions::MaxBands) : std::clamp(int(area.width()/7), 1, 96);
+    const int count = std::clamp(bands, 1, SpectrumOptions::MaxBands);
     const double step = area.width()/count, gap = std::min(2., step*.25);
     bars.reserve(count);
     for (int i = 0; i < count; ++i) {
@@ -96,12 +96,12 @@ QRectF scopeMirrorArea(const QRectF &plot, bool grid) {
 QVector<QRectF> scopeMirrorBars(const QVector<float> &bins, const QRectF &area, int bands) {
     QVector<QRectF> bars;
     if (bins.size() < 2 || area.width() < 2 || area.height() < 2) return bars;
-    const int automatic = std::clamp(int(area.width()/14), 1, 48);
-    const int count = bands > 0 ? std::min(bands, SpectrumOptions::MaxBands) : automatic;
+    const int count = std::clamp(bands, 1, SpectrumOptions::MaxBands);
     const double step = area.width()/count;
     // Close the gaps before narrowing the dots as the user adds bands.
     const double gap = std::min(2., step*.25);
-    const double width = std::min({std::max(step, area.width()/automatic)*.42, step-gap, 12., area.height()*.5});
+    const double preferredWidth = std::max({step, 14., area.width()/48})*.42;
+    const double width = std::min({preferredWidth, step-gap, 12., area.height()*.5});
     bars.reserve(count);
     for (int i = 0; i < count; ++i) {
         const double level = std::clamp((bandPeak(bins, i, count)+80)/80., 0., 1.);
